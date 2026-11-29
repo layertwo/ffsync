@@ -32,6 +32,7 @@ CloudFront  ─ <stage>.ffsync.layertwo.dev
 CDK Stacks (TypeScript / AWS CDK):
   lib/stacks/service.ts      ─ 4 Lambdas + 4 API Gateways + DynamoDB + KMS
   lib/stacks/frontend.ts     ─ CloudFront + S3 frontend deployment
+  lib/stacks/frontend-certificate.ts  ─ ACM certificate (us-east-1, read cross-region)
   lib/stacks/monitoring.ts   ─ CloudWatch dashboard & alarms
   lib/stacks/github-oidc.ts  ─ GitHub Actions OIDC role for CI/CD
 ```
