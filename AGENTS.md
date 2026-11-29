@@ -147,7 +147,7 @@ lib/                          # CDK infrastructure (TypeScript)
     ├── frontend.ts           # CloudFront + S3, inline fxa-client-configuration Function
     ├── frontend-certificate.ts  # ACM certificate in us-east-1, read cross-region by Frontend
     ├── github-oidc.ts        # GitHub Actions OIDC deploy role
-    └── monitoring.ts         # 3 dashboards, each ≤50 metrics to stay free; no alarms, no SNS
+    └── monitoring.ts         # 3 dashboards ≤50 metrics (free tier); 8 alarms → SNS topic
 
 test/                         # The only CDK test (frontend.test.ts), run by root vitest.config.mts
                               # NOT run by any workflow; its afterAll deletes frontend/dist/
