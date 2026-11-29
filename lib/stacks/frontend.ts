@@ -2,7 +2,7 @@ import {Construct} from "constructs";
 import * as path from "path";
 
 import {Duration, RemovalPolicy, Stack, StackProps} from "aws-cdk-lib";
-import {Certificate, DnsValidatedCertificate} from "aws-cdk-lib/aws-certificatemanager";
+import {ICertificate} from "aws-cdk-lib/aws-certificatemanager";
 import {
     Function as CfFunction,
     Distribution,
@@ -35,6 +35,8 @@ export interface FrontendStackProps extends StackProps {
     channelApiDomain: string;
     oidcProviderUrl: IStringParameter;
     clientId: IStringParameter;
+    domainName: string;
+    certificate: ICertificate;
 }
 
 export class FrontendStack extends Stack {
@@ -42,13 +44,8 @@ export class FrontendStack extends Stack {
 
     private readonly hostedZone: IHostedZone;
     private readonly bucket: Bucket;
-    private readonly certificate: Certificate;
     public readonly distribution: Distribution;
     public readonly wellKnownFunction: CfFunction;
-
-    private get domainName(): string {
-        return `${this.props.stageType.toLowerCase()}.${BASE_DOMAIN}`;
-    }
 
     constructor(scope: Construct, id: string, props: FrontendStackProps) {
         super(scope, id, props);
@@ -59,7 +56,6 @@ export class FrontendStack extends Stack {
             zoneName: BASE_DOMAIN,
         });
         this.bucket = this.buildBucket();
-        this.certificate = this.buildCertificate();
         this.wellKnownFunction = this.buildWellKnownFunction();
 
         this.distribution = this.buildDistribution();
@@ -75,24 +71,13 @@ export class FrontendStack extends Stack {
         });
     }
 
-    private buildCertificate(): Certificate {
-        // DnsValidatedCertificate is deprecated but required here for cross-region
-        // certificate creation in a single stack. CloudFront requires us-east-1.
-        // TODO: Migrate to a separate us-east-1 certificate stack when upgrading CDK.
-        return new DnsValidatedCertificate(this, "Certificate", {
-            domainName: this.domainName,
-            hostedZone: this.hostedZone,
-            region: "us-east-1",
-        });
-    }
-
     private buildWellKnownFunction(): CfFunction {
         const configJson = JSON.stringify({
             auth_server_base_url: `https://${this.props.authApiDomain}`,
             oauth_server_base_url: `https://${this.props.authApiDomain}`,
             profile_server_base_url: `https://${this.props.profileApiDomain}`,
             sync_tokenserver_base_url: `https://${this.props.tokenApiDomain}`,
-            content_url: `https://${this.domainName}`,
+            content_url: `https://${this.props.domainName}`,
             pairing_server_base_uri: `wss://${this.props.channelApiDomain}`,
         });
 
@@ -130,8 +115,8 @@ export class FrontendStack extends Stack {
                     },
                 ],
             },
-            domainNames: [this.domainName],
-            certificate: this.certificate,
+            domainNames: [this.props.domainName],
+            certificate: this.props.certificate,
             defaultRootObject: "index.html",
             minimumProtocolVersion: SecurityPolicyProtocol.TLS_V1_2_2021,
             priceClass: PriceClass.PRICE_CLASS_100,
@@ -155,7 +140,7 @@ export class FrontendStack extends Stack {
             new RecordSet(this, `${recordType}RecordSet`, {
                 recordType,
                 zone: this.hostedZone,
-                recordName: this.domainName,
+                recordName: this.props.domainName,
                 target: RecordTarget.fromAlias(new CloudFrontTarget(distribution)),
             });
         });
@@ -166,7 +151,7 @@ export class FrontendStack extends Stack {
                 Source.jsonData("config.json", {
                     oidcProviderUrl: this.props.oidcProviderUrl.stringValue,
                     clientId: this.props.clientId.stringValue,
-                    redirectUri: `https://${this.domainName}`,
+                    redirectUri: `https://${this.props.domainName}`,
                     authServerUrl: `https://${this.props.authApiDomain}`,
                     scopes: ["openid", "profile", "email"],
                     pairingServerUrl: `wss://${this.props.channelApiDomain}`,

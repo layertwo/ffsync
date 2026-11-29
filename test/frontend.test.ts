@@ -8,6 +8,7 @@ import {StringParameter} from "aws-cdk-lib/aws-ssm";
 
 import {StageType} from "../lib/config";
 import {FrontendStack} from "../lib/stacks/frontend";
+import {FrontendCertificateStack} from "../lib/stacks/frontend-certificate";
 
 const distDir = path.join(__dirname, "../frontend/dist");
 
@@ -27,9 +28,16 @@ describe("FrontendStack", () => {
         const helperStack = new Stack(app, "HelperStack", {
             env: {account: "123456789012", region: "us-west-2"},
         });
+        const certificateStack = new FrontendCertificateStack(app, "TestFrontendCert", {
+            env: {account: "123456789012", region: "us-east-1"},
+            stageType: StageType.PROD,
+        });
         const stack = new FrontendStack(app, "TestFrontend", {
             env: {account: "123456789012", region: "us-west-2"},
+            crossRegionReferences: true,
             stageType: StageType.PROD,
+            domainName: certificateStack.domainName,
+            certificate: certificateStack.certificate,
             authApiDomain: "api.example.com",
             tokenApiDomain: "token.example.com",
             profileApiDomain: "profile.example.com",
@@ -72,11 +80,13 @@ describe("FrontendStack", () => {
             },
         });
 
-        // DnsValidatedCertificate creates a custom resource instead of a native
-        // AWS::CertificateManager::Certificate resource.
-        template.hasResourceProperties("AWS::CloudFormation::CustomResource", {
+        // The certificate lives in its own us-east-1 stack, which CloudFront reads
+        // cross-region.
+        const certificateTemplate = Template.fromStack(certificateStack);
+        certificateTemplate.resourceCountIs("AWS::CertificateManager::Certificate", 1);
+        certificateTemplate.hasResourceProperties("AWS::CertificateManager::Certificate", {
             DomainName: "prod.ffsync.layertwo.dev",
-            Region: "us-east-1",
+            ValidationMethod: "DNS",
         });
     });
 });

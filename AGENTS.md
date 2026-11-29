@@ -138,13 +138,14 @@ Long-lived auth-table items (`ACCOUNT#`, `EMAIL#`, `OIDCSUB#`, `DEVICE#`) MUST N
 
 ```
 lib/                          # CDK infrastructure (TypeScript)
-├── app.ts                    # Synthesizes GitHubOidcStack, Service-prod, Frontend-prod, Monitoring-prod
+├── app.ts                    # Synthesizes GitHubOidcStack, Service-prod, FrontendCert-prod, Frontend-prod, Monitoring-prod
 ├── config.ts                 # Account/region/stage config (prod only)
 ├── config/service.ts         # Service enum (AUTH, TOKEN, PROFILE, STORAGE, CHANNEL)
 ├── utils.ts
 └── stacks/
     ├── service.ts            # 5 Lambdas, 4 REST + 1 WebSocket API, 5 tables, KMS, ACM, Route53
     ├── frontend.ts           # CloudFront + S3, inline fxa-client-configuration Function
+    ├── frontend-certificate.ts  # ACM certificate in us-east-1, read cross-region by Frontend
     ├── github-oidc.ts        # GitHub Actions OIDC deploy role
     └── monitoring.ts         # CloudWatch dashboard only (no alarms, no SNS)
 
