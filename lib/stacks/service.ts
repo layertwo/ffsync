@@ -32,7 +32,7 @@ import {
 import {PolicyStatement, Role, ServicePrincipal} from "aws-cdk-lib/aws-iam";
 import {Key, KeySpec, KeyUsage} from "aws-cdk-lib/aws-kms";
 import {Architecture, IFunction, Runtime} from "aws-cdk-lib/aws-lambda";
-import {LogGroup, RetentionDays} from "aws-cdk-lib/aws-logs";
+import {LogGroup} from "aws-cdk-lib/aws-logs";
 import {
     HostedZone,
     IHostedZone,
@@ -465,6 +465,8 @@ export class ServiceStack extends Stack {
             tableName: `ffsync-channel-${this.props.stageType.toLowerCase()}`,
             partitionKey: {name: "PK", type: AttributeType.STRING},
             timeToLiveAttribute: "expiry",
+            // Pairing channels are single-use and expire in 300s; no point recovering them.
+            pointInTimeRecoverySpecification: {pointInTimeRecoveryEnabled: false},
             ...DEFAULT_TABLE_PROPS,
         });
     }
@@ -578,7 +580,6 @@ export class ServiceStack extends Stack {
         const apiName = `ffsync-${service.toLowerCase()}-${this.props.stageType}`;
         const logGroup = new LogGroup(this, `${capitalService}ApiGatewayAccessLogs`, {
             logGroupName: `${apiName}-api-access-logs`,
-            retention: RetentionDays.ONE_MONTH,
         });
         const api = new SpecRestApi(this, `${capitalService}Api`, {
             apiDefinition: ApiDefinition.fromInline(openApiSpec),
