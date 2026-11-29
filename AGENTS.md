@@ -278,7 +278,7 @@ cd lambda && SMITHY_BUILD_DIR="$(git rev-parse --show-toplevel)/build/smithy" ./
 |------------|---------|-------|
 | aws-cdk-lib | Infrastructure as Code | CDK |
 | cdk-monitoring-constructs | Dashboard | CDK |
-| @layertwo/cdk-constructs | Python Lambda bundling (uv in Docker), `GitHubOidcRole`, and the property injectors behind `layertwoDefaults()` | CDK |
+| @layertwo/cdk-constructs | Python Lambda bundling (uv in Docker), `GitHubOidcRole`, `DnsValidatedCertificate`, and the property injectors behind `layertwoDefaults()` | CDK |
 | AWS Lambda Powertools | Logging, APIGatewayRestResolver, metrics | Lambda |
 | pydantic (v2) | Wire model validation/serialization | Lambda |
 | datamodel-code-generator | Smithy OpenAPI → pydantic models | Lambda (dev) |

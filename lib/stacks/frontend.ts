@@ -8,8 +8,6 @@ import {
     Distribution,
     FunctionCode,
     FunctionEventType,
-    PriceClass,
-    SecurityPolicyProtocol,
     ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import {S3BucketOrigin} from "aws-cdk-lib/aws-cloudfront-origins";
@@ -21,7 +19,7 @@ import {
     RecordType,
 } from "aws-cdk-lib/aws-route53";
 import {CloudFrontTarget} from "aws-cdk-lib/aws-route53-targets";
-import {BlockPublicAccess, Bucket} from "aws-cdk-lib/aws-s3";
+import {Bucket} from "aws-cdk-lib/aws-s3";
 import {BucketDeployment, Source} from "aws-cdk-lib/aws-s3-deployment";
 import {IStringParameter} from "aws-cdk-lib/aws-ssm";
 
@@ -64,8 +62,6 @@ export class FrontendStack extends Stack {
     private buildBucket(): Bucket {
         return new Bucket(this, "FrontendBucket", {
             bucketName: `ffsync-frontend-${this.props.stageType.toLowerCase()}`,
-            blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
-            versioned: true,
             removalPolicy: RemovalPolicy.DESTROY,
             autoDeleteObjects: true,
         });
@@ -118,8 +114,6 @@ export class FrontendStack extends Stack {
             domainNames: [this.props.domainName],
             certificate: this.props.certificate,
             defaultRootObject: "index.html",
-            minimumProtocolVersion: SecurityPolicyProtocol.TLS_V1_2_2021,
-            priceClass: PriceClass.PRICE_CLASS_100,
             errorResponses: [
                 {
                     httpStatus: 403,
