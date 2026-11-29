@@ -577,7 +577,6 @@ export class ServiceStack extends Stack {
             },
             deployOptions: {
                 stageName: this.props.stageType.toLowerCase(),
-                metricsEnabled: true,
                 loggingLevel: MethodLoggingLevel.INFO,
                 accessLogDestination: new LogGroupLogDestination(logGroup),
                 accessLogFormat: AccessLogFormat.jsonWithStandardFields(),

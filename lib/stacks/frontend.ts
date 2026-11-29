@@ -64,6 +64,14 @@ export class FrontendStack extends Stack {
             bucketName: `ffsync-frontend-${this.props.stageType.toLowerCase()}`,
             removalPolicy: RemovalPolicy.DESTROY,
             autoDeleteObjects: true,
+            // layertwoDefaults() versions the bucket; deploys prune objects, so old
+            // versions would otherwise accumulate forever.
+            lifecycleRules: [
+                {
+                    noncurrentVersionExpiration: Duration.days(30),
+                    expiredObjectDeleteMarker: true,
+                },
+            ],
         });
     }
 
