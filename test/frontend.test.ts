@@ -2,6 +2,8 @@ import * as fs from "fs";
 import * as path from "path";
 import {afterAll, beforeAll, describe, expect, test} from "vitest";
 
+import {layertwoDefaults} from "@layertwo/cdk-constructs";
+
 import {App, Stack} from "aws-cdk-lib";
 import {Template} from "aws-cdk-lib/assertions";
 import {StringParameter} from "aws-cdk-lib/aws-ssm";
@@ -24,7 +26,7 @@ afterAll(() => {
 
 describe("FrontendStack", () => {
     test("synthesizes expected resources", () => {
-        const app = new App();
+        const app = new App({propertyInjectors: layertwoDefaults()});
         const helperStack = new Stack(app, "HelperStack", {
             env: {account: "123456789012", region: "us-west-2"},
         });
@@ -70,6 +72,15 @@ describe("FrontendStack", () => {
             },
             VersioningConfiguration: {
                 Status: "Enabled",
+            },
+            BucketEncryption: {
+                ServerSideEncryptionConfiguration: [
+                    {
+                        ServerSideEncryptionByDefault: {
+                            SSEAlgorithm: "AES256",
+                        },
+                    },
+                ],
             },
         });
 

@@ -1,7 +1,8 @@
+import {DnsValidatedCertificate} from "@layertwo/cdk-constructs";
 import {Construct} from "constructs";
 
 import {Stack, StackProps} from "aws-cdk-lib";
-import {Certificate, CertificateValidation, ICertificate} from "aws-cdk-lib/aws-certificatemanager";
+import {ICertificate} from "aws-cdk-lib/aws-certificatemanager";
 import {HostedZone} from "aws-cdk-lib/aws-route53";
 
 import {BASE_DOMAIN, HOSTED_ZONE_ID, StageType} from "../config";
@@ -20,14 +21,12 @@ export class FrontendCertificateStack extends Stack {
         super(scope, id, props);
 
         this.domainName = `${props.stageType.toLowerCase()}.${BASE_DOMAIN}`;
-        this.certificate = new Certificate(this, "Certificate", {
+        this.certificate = new DnsValidatedCertificate(this, "Certificate", {
             domainName: this.domainName,
-            validation: CertificateValidation.fromDns(
-                HostedZone.fromHostedZoneAttributes(this, "HostedZone", {
-                    hostedZoneId: HOSTED_ZONE_ID,
-                    zoneName: BASE_DOMAIN,
-                }),
-            ),
+            hostedZone: HostedZone.fromHostedZoneAttributes(this, "HostedZone", {
+                hostedZoneId: HOSTED_ZONE_ID,
+                zoneName: BASE_DOMAIN,
+            }),
         });
     }
 }

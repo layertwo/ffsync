@@ -1,4 +1,4 @@
-import {PythonFunction} from "@layertwo/cdk-constructs";
+import {DnsValidatedCertificate, PythonFunction} from "@layertwo/cdk-constructs";
 import {Construct} from "constructs";
 import {readFileSync} from "fs";
 import * as path from "path";
@@ -20,10 +20,8 @@ import {
     WebSocketStage,
 } from "aws-cdk-lib/aws-apigatewayv2";
 import {WebSocketLambdaIntegration} from "aws-cdk-lib/aws-apigatewayv2-integrations";
-import {Certificate, CertificateValidation} from "aws-cdk-lib/aws-certificatemanager";
 import {
     AttributeType,
-    BillingMode,
     ProjectionType,
     Table,
     TableEncryption,
@@ -49,11 +47,10 @@ import {capitalCase} from "../utils";
 
 const LAMBDA_RUNTIME = Runtime.PYTHON_3_15;
 
+// Billing, PITR and deletion protection come from layertwoDefaults().
 const DEFAULT_TABLE_PROPS: Partial<TableProps> = {
-    billingMode: BillingMode.PAY_PER_REQUEST,
     encryption: TableEncryption.AWS_MANAGED,
     removalPolicy: RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
-    deletionProtection: true,
 };
 
 // The Token API is the only route that mints credentials, so it is the one
@@ -263,9 +260,6 @@ export class ServiceStack extends Stack {
                 type: AttributeType.STRING,
             },
             timeToLiveAttribute: "expiry",
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
             ...DEFAULT_TABLE_PROPS,
         });
 
@@ -293,9 +287,6 @@ export class ServiceStack extends Stack {
                 name: "PK",
                 type: AttributeType.STRING,
             },
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
             ...DEFAULT_TABLE_PROPS,
         });
     }
@@ -308,9 +299,6 @@ export class ServiceStack extends Stack {
                 type: AttributeType.STRING,
             },
             timeToLiveAttribute: "expiry",
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
             ...DEFAULT_TABLE_PROPS,
         });
 
@@ -322,9 +310,6 @@ export class ServiceStack extends Stack {
             tableName: `ffsync-auth-${this.props.stageType.toLowerCase()}`,
             partitionKey: {name: "PK", type: AttributeType.STRING},
             timeToLiveAttribute: "expiry",
-            pointInTimeRecoverySpecification: {
-                pointInTimeRecoveryEnabled: true,
-            },
             ...DEFAULT_TABLE_PROPS,
         });
     }
@@ -523,9 +508,9 @@ export class ServiceStack extends Stack {
         });
 
         const domainName = this.channelApiDomain;
-        const certificate = new Certificate(this, "ChannelCertificate", {
+        const certificate = new DnsValidatedCertificate(this, "ChannelCertificate", {
             domainName,
-            validation: CertificateValidation.fromDns(this.hostedZone),
+            hostedZone: this.hostedZone,
         });
 
         const apiDomainName = new ApiGwV2DomainName(this, "ChannelDomainName", {
@@ -571,9 +556,9 @@ export class ServiceStack extends Stack {
     ): SpecRestApi {
         const capitalService = capitalCase(service);
         const domainName = `${service.toLowerCase()}.${this.props.stageType}.${BASE_DOMAIN}`;
-        const certificate = new Certificate(this, `${capitalService}Certificate`, {
+        const certificate = new DnsValidatedCertificate(this, `${capitalService}Certificate`, {
             domainName,
-            validation: CertificateValidation.fromDns(this.hostedZone),
+            hostedZone: this.hostedZone,
         });
 
         const openApiSpec = this.buildOpenApiSpec(service, handler);
