@@ -30,23 +30,29 @@ export interface MonitoringStackProps extends StackProps {
 
 export class MonitoringStack extends Stack {
     private readonly props: MonitoringStackProps;
-    private readonly monitoring: MonitoringFacade;
 
     constructor(scope: Construct, id: string, props: MonitoringStackProps) {
         super(scope, id, props);
         this.props = props;
 
-        this.monitoring = new MonitoringFacade(this, `FFSync-${this.props.stageType}`, {});
-        this.monitorAuth();
-        this.monitorToken();
-        this.monitorProfile();
-        this.monitorStorage();
-        this.monitorFrontend();
+        const sync = this.facade("Sync");
+        const storage = this.facade("Storage");
+        this.monitorAuth(this.facade("Auth"));
+        this.monitorToken(sync);
+        this.monitorProfile(sync);
+        this.monitorStorage(storage);
+        this.monitorFrontend(storage);
     }
 
-    private monitorAuth(): void {
+    // CloudWatch bills $3 for any dashboard over 50 metrics, and three dashboards
+    // are free. Splitting one 73-metric dashboard into three under-50s costs nothing.
+    private facade(name: string): MonitoringFacade {
+        return new MonitoringFacade(this, `FFSync-${this.props.stageType}-${name}`, {});
+    }
+
+    private monitorAuth(monitoring: MonitoringFacade): void {
         const period = Duration.minutes(5);
-        this.monitoring
+        monitoring
             .addLargeHeader("Auth")
             .monitorApiGateway({
                 api: this.props.authApi,
@@ -278,9 +284,9 @@ export class MonitoringStack extends Stack {
             });
     }
 
-    private monitorToken(): void {
+    private monitorToken(monitoring: MonitoringFacade): void {
         const period = Duration.minutes(5);
-        this.monitoring
+        monitoring
             .addLargeHeader("Token")
             .monitorApiGateway({
                 api: this.props.tokenApi,
@@ -310,9 +316,9 @@ export class MonitoringStack extends Stack {
             });
     }
 
-    private monitorProfile(): void {
+    private monitorProfile(monitoring: MonitoringFacade): void {
         const period = Duration.minutes(5);
-        this.monitoring
+        monitoring
             .addLargeHeader("Profile")
             .monitorApiGateway({
                 api: this.props.profileApi,
@@ -347,8 +353,8 @@ export class MonitoringStack extends Stack {
             });
     }
 
-    private monitorStorage(): void {
-        this.monitoring
+    private monitorStorage(monitoring: MonitoringFacade): void {
+        monitoring
             .addLargeHeader("Storage")
             .monitorApiGateway({
                 api: this.props.storageApi,
@@ -360,11 +366,11 @@ export class MonitoringStack extends Stack {
             .monitorDynamoTable({table: this.props.storageTable});
     }
 
-    private monitorFrontend(): void {
+    private monitorFrontend(monitoring: MonitoringFacade): void {
         const functionName = this.props.wellKnownFunction.functionName;
         const cfFunctionDimensions = {FunctionName: functionName};
 
-        this.monitoring
+        monitoring
             .addLargeHeader("Frontend")
             .monitorCloudFrontDistribution({
                 distribution: this.props.distribution,
