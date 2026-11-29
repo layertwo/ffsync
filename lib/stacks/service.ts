@@ -128,6 +128,22 @@ const BUNDLING_OPTIONS = {
     ...(process.env.CI ? BUILDKIT_CACHE : {}),
 };
 
+// Smithy emits OpenAPI keys in no fixed order, and CDK hashes the body into the
+// API Gateway Deployment's logical id, so an unsorted body replaces the API.
+function sortKeys(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map(sortKeys);
+    }
+    if (value === null || typeof value !== "object") {
+        return value;
+    }
+    return Object.fromEntries(
+        Object.keys(value)
+            .sort()
+            .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])]),
+    );
+}
+
 export class ServiceStack extends Stack {
     private readonly props: ServiceStackProps;
 
@@ -607,10 +623,12 @@ export class ServiceStack extends Stack {
             "utf8",
         );
 
+        // The IDL hardcodes ${AWS::Region}; leaving it literal trips CFN's E1029 check.
+        openApiJson = openApiJson.replace(/\$\{AWS::Region\}/g, Stack.of(this).region);
         openApiJson = openApiJson.replace(/CDK_LAMBDA_FUNCTION_ARN/g, handler.functionArn);
         openApiJson = openApiJson.replace(/CDK_API_ROLE_ARN/g, this.apiExecuteRole.roleArn);
         openApiJson = openApiJson.replace(/CDK_CORS_ORIGIN/g, `https://${this.stageBaseDomain}`);
 
-        return JSON.parse(openApiJson);
+        return sortKeys(JSON.parse(openApiJson));
     }
 }
