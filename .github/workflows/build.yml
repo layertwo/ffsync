@@ -28,6 +28,27 @@ jobs:
           path: build/smithy
           retention-days: 1
 
+  typecheck:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # cdk.json runs the app through ts-node --prefer-ts-exts, so the emitted
+      # lib/*.js are never read; keep the typecheck only.
+      - name: Typecheck TypeScript
+        run: npx tsc --noEmit
+
   frontend:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
@@ -42,7 +63,16 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # Unchanged frontend sources reuse the last build; the key covers every
+      # file the build reads, and the artifact below still carries the result.
+      - uses: actions/cache@v6
+        id: dist
+        with:
+          path: frontend/dist
+          key: frontend-dist-${{ hashFiles('frontend/**') }}
+
       - name: Build frontend
+        if: steps.dist.outputs.cache-hit != 'true'
         working-directory: frontend
         run: npm ci && npm test && npm run build
 
@@ -110,10 +140,7 @@ jobs:
           path: frontend/dist
 
       # cdk.json runs the app through ts-node --prefer-ts-exts, so the emitted
-      # lib/*.js are never read; keep the typecheck only.
-      - name: Typecheck TypeScript
-        run: npx tsc --noEmit
-
+      # lib/*.js are never read; typechecking runs in its own job.
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
@@ -147,4 +174,6 @@ jobs:
         with:
           name: cdk-out
           path: build/cdk.out
+          # Already contains a compressed Lambda zip; recompressing wastes time.
+          compression-level: 0
           retention-days: 1
