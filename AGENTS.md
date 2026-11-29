@@ -276,7 +276,7 @@ cd lambda && SMITHY_BUILD_DIR="$(git rev-parse --show-toplevel)/build/smithy" ./
 |------------|---------|-------|
 | aws-cdk-lib | Infrastructure as Code | CDK |
 | cdk-monitoring-constructs | Dashboard | CDK |
-| uv-python-lambda | Lambda bundling (Docker) | CDK |
+| @layertwo/cdk-constructs | Python Lambda bundling (uv in Docker), plus the secure S3/DynamoDB/IAM/ACM constructs | CDK |
 | AWS Lambda Powertools | Logging, APIGatewayRestResolver, metrics | Lambda |
 | pydantic (v2) | Wire model validation/serialization | Lambda |
 | datamodel-code-generator | Smithy OpenAPI → pydantic models | Lambda (dev) |
@@ -317,11 +317,11 @@ Python deps are pinned exactly (`==`) with `uv.lock` committed in both `lambda/`
 
 ### TypeScript/CDK
 
-- **`cdk synth` needs Docker, and buildx only for the cache.** `docker/bundling/Dockerfile` is built with `type=gha` BuildKit flags gated on `process.env.CI` (`buildBundlingImage`), so local synth works under plain docker/podman but gets no layer cache. It also needs a prior `./gradlew smithyBuild` — `buildOpenApiSpec` does a synth-time `readFileSync` of `build/smithy/<service>/openapi/<Service>Service.openapi.json` and throws ENOENT without it.
-- **`cdk synth` also needs the pydantic models.** `lambda/src/shared/generated/` is git-ignored, and the bundler rsyncs `lambda/` as-is (`BUNDLING_ASSET_EXCLUDES` does not exclude it), so a synth without a prior `lambda/scripts/codegen.sh` ships a bundle with no models — which deploys fine and then fails every request with `ImportModuleError: No module named 'src.shared.generated'`. This broke production once (CI's synth job never ran codegen). `build.yml` now generates them before synth, and `BUNDLING_COMMAND_HOOKS.beforeBundling` in `lib/stacks/service.ts` fails the synth if they are missing — do not remove it.
-- **Python 3.15 has no SAM build image.** `aws-cdk-lib` ≥2.276.0 has `Runtime.PYTHON_3_15`, but `public.ecr.aws/sam/build-python3.15` exists with **zero tags**, so `LAMBDA_RUNTIME.bundlingImage` is unusable. `docker/bundling/Dockerfile` owns its base instead (`amazonlinux:2023`, with `uv` from `ghcr.io/astral-sh/uv` fetching the standalone CPython 3.15 for matching glibc); building on 3.14 would ship `cp314` wheels (`pydantic-core`, `cryptography`) that fail on 3.15. Return to the SAM base once it is tagged.
-- **Only `aws-cdk` is a production dependency.** The deploy job runs `npm ci --omit=dev` and then `npx cdk deploy --app build/cdk.out`, so the CLI only reads a pre-synthesized assembly; `aws-cdk-lib`, `constructs`, `cdk-monitoring-constructs` and `uv-python-lambda` are synth-time only and live in `devDependencies`. CI's synth job installs everything with a plain `npm ci`.
-- **The Lambda asset key is a fingerprint of `lambda/` source, not the bundle.** `HASHABLE_ASSET_EXCLUDE` in `service.ts` keeps tests, caches and build artifacts out of it; directory patterns there need `/**`, and `src/shared/generated/` must stay in. `BUNDLING_ASSET_EXCLUDES` only affects the rsync copy. The option is passed as a spread because `uv-python-lambda` reads it without declaring it in `BundlingOptions`.
+- **`cdk synth` needs Docker, and buildx only for the cache.** The Lambda asset is bundled by `PythonFunction` from `@layertwo/cdk-constructs`, whose image (upstream `resources/Dockerfile`, built on the SAM 3.15 image) takes `type=gha` BuildKit flags gated on `process.env.CI`, so local synth works under plain docker/podman but gets no layer cache. It also needs a prior `./gradlew smithyBuild` — `buildOpenApiSpec` does a synth-time `readFileSync` of `build/smithy/<service>/openapi/<Service>Service.openapi.json` and throws ENOENT without it.
+- **`cdk synth` also needs the pydantic models.** `lambda/src/shared/generated/` is git-ignored, and the bundler copies `lambda/` as-is (`BUNDLING_ASSET_EXCLUDES` does not exclude it), so a synth without a prior `lambda/scripts/codegen.sh` ships a bundle with no models — which deploys fine and then fails every request with `ImportModuleError: No module named 'src.shared.generated'`. This broke production once (CI's synth job never ran codegen). `build.yml` now generates them before synth, and `BUNDLING_COMMAND_HOOKS.beforeBundling` in `lib/stacks/service.ts` fails the synth if they are missing — do not remove it.
+- **Python 3.15 bundles on the SAM build image.** `aws-cdk-lib` ≥2.276.0 has `Runtime.PYTHON_3_15`, and `public.ecr.aws/sam/build-python3.15` is published for both `arm64` and `x86_64`, so `PythonFunction` uses it directly and there is no vendored image. The image ships the matching CPython, `uv` and a C toolchain; bundling on 3.14 would ship `cp314` wheels (`pydantic-core`, `cryptography`) that fail on 3.15.
+- **Only `aws-cdk` is a production dependency.** The deploy job runs `npm ci --omit=dev` and then `npx cdk deploy --app build/cdk.out`, so the CLI only reads a pre-synthesized assembly; `aws-cdk-lib`, `constructs`, `cdk-monitoring-constructs` and `@layertwo/cdk-constructs` are synth-time only and live in `devDependencies`. CI's synth job installs everything with a plain `npm ci`.
+- **The Lambda asset key is a fingerprint of `lambda/` source, not the bundle.** `HASHABLE_ASSET_EXCLUDE` in `service.ts` keeps tests, caches and build artifacts out of it; directory patterns there need `/**`, and `src/shared/generated/` must stay in. `BUNDLING_ASSET_EXCLUDES` only affects the copy into the bundle. It is passed as `hashExcludes`, a declared option on `PythonFunction`.
 - **REST integrations are wired by string substitution**, not CDK constructs: `smithy/models/main.smithy` carries `CDK_LAMBDA_FUNCTION_ARN`, `CDK_API_ROLE_ARN`, `CDK_CORS_ORIGIN` placeholders that `buildOpenApiSpec` regex-replaces. Renaming a placeholder silently breaks the integration.
 - **All tables have `deletionProtection: true` and `RETAIN_ON_UPDATE_OR_DELETE`.** Never change a `tableName`, partition key, or sort key — CloudFormation treats it as a replacement, orphans the old table, and the new one starts empty.
 - **`...DEFAULT_TABLE_PROPS` is spread LAST** in every table literal (`service.ts:191, 221, 236, 250, 413`), so a per-table override of the four props it sets (`billingMode`, `encryption`, `removalPolicy`, `deletionProtection`) is silently discarded. Change the shared const, or move the spread above your override.
@@ -378,6 +378,8 @@ Eight workflows in `.github/workflows/`:
 | `code-scan.yml` | — | security scanning |
 
 **Every push to `mainline` deploys to production.** The only gate is the `prod` GitHub environment.
+
+`build.yml`'s synth job restores `build/cdk.out` from `actions/cache` (`cdk-assets-<sha>`, falling back to the newest entry). A hit means the asset hash is unchanged, so CDK reuses the staged bundle and never starts Docker.
 
 The CI check order matters: codegen runs *before* the Python checks, because `src/shared/models.py` cannot import without it.
 

@@ -66,6 +66,14 @@ jobs:
           node-version: 26
           cache: npm
 
+      # A restored cdk.out means the asset hash matches, so CDK reuses the
+      # staged bundle and never starts Docker.
+      - uses: actions/cache@v6
+        with:
+          path: build/cdk.out
+          key: cdk-assets-${{ github.sha }}
+          restore-keys: cdk-assets-
+
       - uses: docker/setup-buildx-action@v4
         with:
           use: true
