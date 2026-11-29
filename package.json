@@ -16,12 +16,13 @@
     "devDependencies": {
         "@eslint/eslintrc": "^3.3.5",
         "@eslint/js": "^10.0.1",
+        "@layertwo/cdk-constructs": "^0.0.12",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@trivago/prettier-plugin-sort-imports": "^6.0.0",
         "@types/node": "*",
         "@typescript-eslint/eslint-plugin": "^8.57.2",
         "@typescript-eslint/parser": "^8.57.2",
-        "aws-cdk-lib": "^2.252.0",
+        "aws-cdk-lib": "^2.278.0",
         "cdk-monitoring-constructs": "^11.0.0",
         "constructs": "^10.6.0",
         "eslint": "^10.1.0",
@@ -31,7 +32,6 @@
         "prettier-plugin-pkgsort": "^0.3.0",
         "ts-node": "^10.9.2",
         "typescript": "~5.9.3",
-        "uv-python-lambda": "^0.0.7",
         "vitest": "^5.0.5"
     }
 }

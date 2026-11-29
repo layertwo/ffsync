@@ -63,6 +63,8 @@ done
 rm -rf "$GENERATED_DIR"
 mkdir -p "$GENERATED_DIR"
 
+# The default header embeds the input path, which changes every run and makes
+# the Lambda asset hash (and the synth cache) churn.
 echo "==> codegen: $STAGE_DIR -> $GENERATED_DIR"
 (cd "$REPO_ROOT/lambda" && "${DMG[@]}" \
   --input "$STAGE_DIR" \
@@ -70,6 +72,7 @@ echo "==> codegen: $STAGE_DIR -> $GENERATED_DIR"
   --output "$GENERATED_DIR" \
   --output-model-type pydantic_v2.BaseModel \
   --formatters isort black \
+  --custom-file-header "# Generated from the Smithy IDL; do not edit." \
   --use-default \
   --use-standard-collections \
   --use-union-operator \

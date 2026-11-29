@@ -1,9 +1,9 @@
+import {PythonFunction} from "@layertwo/cdk-constructs";
 import {Construct} from "constructs";
 import {readFileSync} from "fs";
 import * as path from "path";
-import {PythonFunction} from "uv-python-lambda";
 
-import {DockerImage, Duration, RemovalPolicy, Stack, StackProps} from "aws-cdk-lib";
+import {Duration, RemovalPolicy, Stack, StackProps} from "aws-cdk-lib";
 import {
     AccessLogFormat,
     ApiDefinition,
@@ -100,12 +100,6 @@ const HASHABLE_ASSET_EXCLUDE = [
     ".DS_Store",
 ];
 
-// uv-python-lambda reads this option but omits it from BundlingOptions, so the
-// spread bypasses the excess-property check.
-const HASHABLE_ASSET_EXCLUDE_OPTION = {
-    hashableAssetExclude: HASHABLE_ASSET_EXCLUDE,
-};
-
 // src/shared/generated is generated from the Smithy IDL, not committed. A bundle
 // built without it imports fine here and dies at runtime with
 // "No module named 'src.shared.generated'", so fail the synth instead: the hook
@@ -118,12 +112,27 @@ const BUNDLING_COMMAND_HOOKS = {
     afterBundling: (_inputDir: string, _outputDir: string): string[] => [],
 };
 
+// type=gha only resolves under GitHub Actions buildx; plain docker/podman
+// reject it and fail the synth, so cache only in CI.
+const BUILDKIT_CACHE = {
+    cacheFrom: [{type: "gha", params: {scope: "ffsync-lambda-bundling"}}],
+    cacheTo: {type: "gha", params: {mode: "max", scope: "ffsync-lambda-bundling"}},
+};
+
+// Identical for all five functions, so CDK's asset cache collapses them into
+// one bundle.
+const BUNDLING_OPTIONS = {
+    assetExcludes: BUNDLING_ASSET_EXCLUDES,
+    commandHooks: BUNDLING_COMMAND_HOOKS,
+    hashExcludes: HASHABLE_ASSET_EXCLUDE,
+    ...(process.env.CI ? BUILDKIT_CACHE : {}),
+};
+
 export class ServiceStack extends Stack {
     private readonly props: ServiceStackProps;
 
     private readonly hostedZone: IHostedZone;
     private readonly apiExecuteRole: Role;
-    private readonly bundlingImage: DockerImage;
 
     public readonly oidcProviderUrlParam: IStringParameter;
     public readonly clientIdParam: IStringParameter;
@@ -183,7 +192,6 @@ export class ServiceStack extends Stack {
             zoneName: BASE_DOMAIN,
         });
         this.apiExecuteRole = this.buildApiExecuteRole();
-        this.bundlingImage = this.buildBundlingImage();
 
         this.oidcProviderUrlParam = StringParameter.fromStringParameterName(
             this,
@@ -313,20 +321,6 @@ export class ServiceStack extends Stack {
         });
     }
 
-    private buildBundlingImage(): DockerImage {
-        // type=gha only resolves under GitHub Actions buildx; plain docker/podman
-        // reject it and fail the synth, so cache only in CI.
-        const buildkitCache = {
-            cacheFrom: [{type: "gha", params: {scope: "ffsync-lambda-bundling"}}],
-            cacheTo: {type: "gha", params: {mode: "max", scope: "ffsync-lambda-bundling"}},
-        };
-
-        return DockerImage.fromBuild(path.join(__dirname, "../../docker/bundling"), {
-            platform: Architecture.ARM_64.dockerPlatform,
-            ...(process.env.CI ? buildkitCache : {}),
-        });
-    }
-
     private buildStorageApiHandler(): PythonFunction {
         const fn = new PythonFunction(this, "ApiHandler", {
             rootDir: path.join(__dirname, "../../lambda"),
@@ -345,12 +339,7 @@ export class ServiceStack extends Stack {
                 HAWK_TIMESTAMP_SKEW_TOLERANCE: "60",
                 TOKEN_DURATION: "300",
             },
-            bundling: {
-                image: this.bundlingImage,
-                assetExcludes: BUNDLING_ASSET_EXCLUDES,
-                commandHooks: BUNDLING_COMMAND_HOOKS,
-                ...HASHABLE_ASSET_EXCLUDE_OPTION,
-            },
+            bundling: BUNDLING_OPTIONS,
         });
 
         // Grant DynamoDB permissions to Lambda
@@ -383,12 +372,7 @@ export class ServiceStack extends Stack {
                 OIDC_CACHE_TTL_SECONDS: "3600",
                 HAWK_TIMESTAMP_SKEW_TOLERANCE: "60",
             },
-            bundling: {
-                image: this.bundlingImage,
-                assetExcludes: BUNDLING_ASSET_EXCLUDES,
-                commandHooks: BUNDLING_COMMAND_HOOKS,
-                ...HASHABLE_ASSET_EXCLUDE_OPTION,
-            },
+            bundling: BUNDLING_OPTIONS,
         });
 
         // Grant permissions
@@ -420,12 +404,7 @@ export class ServiceStack extends Stack {
                 TOKEN_DURATION: "300",
                 RETRY_AFTER_SECONDS: "30",
             },
-            bundling: {
-                image: this.bundlingImage,
-                assetExcludes: BUNDLING_ASSET_EXCLUDES,
-                commandHooks: BUNDLING_COMMAND_HOOKS,
-                ...HASHABLE_ASSET_EXCLUDE_OPTION,
-            },
+            bundling: BUNDLING_OPTIONS,
         });
 
         // Grant permissions
@@ -453,12 +432,7 @@ export class ServiceStack extends Stack {
                 AUTH_TABLE_NAME: this.authTable.tableName,
                 AUTH_SIGNING_KEY_ID: this.signingKey.keyId,
             },
-            bundling: {
-                image: this.bundlingImage,
-                assetExcludes: BUNDLING_ASSET_EXCLUDES,
-                commandHooks: BUNDLING_COMMAND_HOOKS,
-                ...HASHABLE_ASSET_EXCLUDE_OPTION,
-            },
+            bundling: BUNDLING_OPTIONS,
         });
 
         // Grant permissions (read-only for auth table)
@@ -492,12 +466,7 @@ export class ServiceStack extends Stack {
                 STAGE: this.props.stageType.toLowerCase(),
                 CHANNEL_TABLE_NAME: this.channelTable.tableName,
             },
-            bundling: {
-                image: this.bundlingImage,
-                assetExcludes: BUNDLING_ASSET_EXCLUDES,
-                commandHooks: BUNDLING_COMMAND_HOOKS,
-                ...HASHABLE_ASSET_EXCLUDE_OPTION,
-            },
+            bundling: BUNDLING_OPTIONS,
         });
 
         this.channelTable.grantReadWriteData(fn);
