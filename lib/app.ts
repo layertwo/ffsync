@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import {layertwoDefaults} from "@layertwo/cdk-constructs";
+
 import {App} from "aws-cdk-lib";
 
 import {ACCOUNT_ID, REGION, StageType} from "./config";
@@ -8,7 +10,7 @@ import {GitHubOidcStack} from "./stacks/github-oidc";
 import {MonitoringStack} from "./stacks/monitoring";
 import {ServiceStack} from "./stacks/service";
 
-const app = new App();
+const app = new App({propertyInjectors: layertwoDefaults()});
 
 const env = {account: ACCOUNT_ID, region: REGION};
 

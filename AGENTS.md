@@ -251,6 +251,7 @@ cd lambda && SMITHY_BUILD_DIR="$(git rev-parse --show-toplevel)/build/smithy" ./
 - **Target**: ES2020, Module: node20, strict mode, `noImplicitReturns`
 - **Imports**: auto-sorted by the Prettier plugin
 - **Credentials**: `cdk.json` sets **no** profile — synth/deploy use ambient AWS credentials (CI assumes `CDK_DEPLOY_ROLE_ARN` via GitHub OIDC)
+- **App-wide defaults**: `lib/app.ts` registers `layertwoDefaults()` as `new App({propertyInjectors: ...})`, so every plain `Bucket`, `Table`, `LogGroup`, `Key` and `Distribution` L2 picks up secure defaults. The injectors only fill unset props, so an explicit value always wins.
 - **No CI gate**: nothing lints or unit-tests the TypeScript. `npm run check-format` and the root `npm test` exist but no workflow runs them; the only gate is `npm run build` + `cdk synth`.
 - **The root `npm test` deletes `frontend/dist/`.** There is exactly one CDK test (`test/frontend.test.ts`); it stubs a `frontend/dist/index.html` in `beforeAll` because `Source.asset` needs a non-empty directory, then `rmSync`s the whole directory in `afterAll`. Running it after a real `npm run build` in `frontend/` destroys those assets, and the next `cdk synth`/`deploy` picks up whatever is left. Rebuild the frontend afterwards.
 
@@ -277,7 +278,7 @@ cd lambda && SMITHY_BUILD_DIR="$(git rev-parse --show-toplevel)/build/smithy" ./
 |------------|---------|-------|
 | aws-cdk-lib | Infrastructure as Code | CDK |
 | cdk-monitoring-constructs | Dashboard | CDK |
-| @layertwo/cdk-constructs | Python Lambda bundling (uv in Docker), plus the secure S3/DynamoDB/IAM/ACM constructs | CDK |
+| @layertwo/cdk-constructs | Python Lambda bundling (uv in Docker), `GitHubOidcRole`, and the property injectors behind `layertwoDefaults()` | CDK |
 | AWS Lambda Powertools | Logging, APIGatewayRestResolver, metrics | Lambda |
 | pydantic (v2) | Wire model validation/serialization | Lambda |
 | datamodel-code-generator | Smithy OpenAPI → pydantic models | Lambda (dev) |
