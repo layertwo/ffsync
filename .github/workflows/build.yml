@@ -141,11 +141,22 @@ jobs:
 
       # cdk.json runs the app through ts-node --prefer-ts-exts, so the emitted
       # lib/*.js are never read; typechecking runs in its own job.
+      # Generated from the IDL. The key covers the IDL and the generator's own
+      # dependencies; an unchanged pair reuses the last run's models.
+      - name: Restore generated models
+        id: codegen
+        uses: actions/cache@v6
+        with:
+          path: lambda/src/shared/generated
+          key: codegen-${{ hashFiles('smithy/**', 'lambda/uv.lock', 'lambda/pyproject.toml') }}
+
       - uses: actions/setup-python@v7
+        if: steps.codegen.outputs.cache-hit != 'true'
         with:
           python-version: "3.15"
 
       - uses: astral-sh/setup-uv@v10.3.3
+        if: steps.codegen.outputs.cache-hit != 'true'
         with:
           version: "0.13.8"
           enable-cache: true
@@ -159,6 +170,7 @@ jobs:
       # is externally managed (PEP 668) and refuses. lambda-tests.yml has the same
       # pair (plus a ./lambda default cwd).
       - name: Generate pydantic models from smithy
+        if: steps.codegen.outputs.cache-hit != 'true'
         working-directory: lambda
         env:
           SMITHY_BUILD_DIR: ${{ github.workspace }}/build/smithy
