@@ -1,13 +1,7 @@
+import {GitHubOidcRole} from "@layertwo/cdk-constructs";
 import {Construct} from "constructs";
 
 import {CfnOutput, Duration, Stack, StackProps} from "aws-cdk-lib";
-import {
-    Effect,
-    OpenIdConnectProvider,
-    PolicyStatement,
-    Role,
-    WebIdentityPrincipal,
-} from "aws-cdk-lib/aws-iam";
 
 export interface GitHubOidcStackProps extends StackProps {
     readonly githubOrg: string;
@@ -16,62 +10,22 @@ export interface GitHubOidcStackProps extends StackProps {
     readonly githubEnvironment?: string;
 }
 
+// The role construct creates the GitHubOidcProvider child on this stack.
 // Reference: https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws
 export class GitHubOidcStack extends Stack {
-    public readonly role: Role;
+    public readonly role: GitHubOidcRole;
 
     constructor(scope: Construct, id: string, props: GitHubOidcStackProps) {
         super(scope, id, props);
 
-        // Create or reference the GitHub OIDC provider
-        const githubProvider = new OpenIdConnectProvider(this, "GitHubOidcProvider", {
-            url: "https://token.actions.githubusercontent.com",
-            clientIds: ["sts.amazonaws.com"],
-        });
-
-        // Build the subject claim for the trust policy
-        let subjectClaim = `repo:${props.githubOrg}/${props.githubRepo}:`;
-
-        if (props.githubEnvironment) {
-            subjectClaim += `environment:${props.githubEnvironment}`;
-        } else if (props.githubBranch) {
-            subjectClaim += `ref:refs/heads/${props.githubBranch}`;
-        } else {
-            // Allow any branch/environment
-            subjectClaim += "*";
-        }
-
-        // Create IAM role that GitHub Actions can assume
-        this.role = new Role(this, "GitHubActionsRole", {
+        this.role = new GitHubOidcRole(this, "GitHubActionsRole", {
+            owner: props.githubOrg,
+            repo: props.githubRepo,
+            branch: props.githubBranch,
+            environment: props.githubEnvironment,
             roleName: "GitHubActionsDeployRole",
-            assumedBy: new WebIdentityPrincipal(githubProvider.openIdConnectProviderArn, {
-                StringEquals: {
-                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                },
-                StringLike: {
-                    "token.actions.githubusercontent.com:sub": subjectClaim,
-                },
-            }),
             maxSessionDuration: Duration.hours(1),
         });
-
-        this.role.addToPolicy(
-            new PolicyStatement({
-                effect: Effect.ALLOW,
-                actions: ["sts:AssumeRole"],
-                resources: ["*"],
-                conditions: {
-                    StringEquals: {
-                        "iam:ResourceTag/aws-cdk:bootstrap-role": [
-                            "deploy",
-                            "file-publishing",
-                            "image-publishing",
-                            "lookup",
-                        ],
-                    },
-                },
-            }),
-        );
 
         // Output the role ARN for use in GitHub secrets
         new CfnOutput(this, "GitHubActionsRoleArn", {
@@ -79,12 +33,6 @@ export class GitHubOidcStack extends Stack {
             description:
                 "ARN of the IAM role for GitHub Actions (add to GitHub secrets as AWS_ROLE_ARN)",
             exportName: "GitHubActionsRoleArn",
-        });
-
-        // Output the OIDC provider ARN
-        new CfnOutput(this, "GitHubOidcProviderArn", {
-            value: githubProvider.openIdConnectProviderArn,
-            description: "ARN of the GitHub OIDC provider",
         });
     }
 }
