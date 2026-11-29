@@ -78,21 +78,22 @@ const BUNDLING_ASSET_EXCLUDES = [
     "*.egg-info/",
 ];
 
-// CDK fingerprints the whole source tree, not the bundle, and matches these with
-// GLOB semantics, so directories need /** here (unlike the rsync excludes above).
-// Never exclude src/shared/generated: it is git-ignored but required at runtime.
+// Matched with GLOB semantics against the whole tree, at any depth: the bundler
+// drops these everywhere, so the hash must too. Never exclude src/shared/generated.
 const HASHABLE_ASSET_EXCLUDE = [
-    ".venv/**",
-    ".git/**",
-    "tests/**",
-    "htmlcov/**",
-    ".pytest_cache/**",
-    ".mypy_cache/**",
-    "__pycache__/**",
-    "*.egg-info/**",
-    "*.pyc",
+    "**/.venv/**",
+    "**/.git/**",
+    "**/tests/**",
+    "**/htmlcov/**",
+    "**/.pytest_cache/**",
+    "**/.mypy_cache/**",
+    "**/__pycache__/**",
+    "**/*.egg-info/**",
+    "**/*.pyc",
+    "**/build/**",
+    "**/.cache/**",
+    "**/node_modules/**",
     "cdk/**",
-    "build/**",
     "scripts/**",
     "README.md",
     "coverage.xml",
