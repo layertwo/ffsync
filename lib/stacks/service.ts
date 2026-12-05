@@ -10,7 +10,6 @@ import {
     EndpointType,
     LogGroupLogDestination,
     MethodLoggingLevel,
-    SecurityPolicy,
     SpecRestApi,
 } from "aws-cdk-lib/aws-apigateway";
 import {
@@ -573,7 +572,6 @@ export class ServiceStack extends Stack {
             domainName: {
                 domainName,
                 certificate,
-                securityPolicy: SecurityPolicy.TLS_1_2,
             },
             deployOptions: {
                 stageName: this.props.stageType.toLowerCase(),
