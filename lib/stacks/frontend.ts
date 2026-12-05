@@ -8,6 +8,9 @@ import {
     Distribution,
     FunctionCode,
     FunctionEventType,
+    HeadersFrameOption,
+    HeadersReferrerPolicy,
+    ResponseHeadersPolicy,
     ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import {S3BucketOrigin} from "aws-cdk-lib/aws-cloudfront-origins";
@@ -108,10 +111,27 @@ export class FrontendStack extends Stack {
     }
 
     private buildDistribution(): Distribution {
+        const securityHeaders = new ResponseHeadersPolicy(this, "SecurityHeaders", {
+            securityHeadersBehavior: {
+                contentTypeOptions: {override: true},
+                frameOptions: {frameOption: HeadersFrameOption.DENY, override: true},
+                referrerPolicy: {
+                    referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+                    override: true,
+                },
+                strictTransportSecurity: {
+                    accessControlMaxAge: Duration.days(365),
+                    includeSubdomains: true,
+                    override: true,
+                },
+            },
+        });
+
         const distribution = new Distribution(this, "Distribution", {
             defaultBehavior: {
                 origin: S3BucketOrigin.withOriginAccessControl(this.bucket),
                 viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                responseHeadersPolicy: securityHeaders,
                 functionAssociations: [
                     {
                         function: this.wellKnownFunction,

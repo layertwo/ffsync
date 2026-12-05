@@ -7,6 +7,7 @@ import {Duration, RemovalPolicy, Stack, StackProps} from "aws-cdk-lib";
 import {
     AccessLogFormat,
     ApiDefinition,
+    EndpointAccessMode,
     EndpointType,
     LogGroupLogDestination,
     MethodLoggingLevel,
@@ -572,6 +573,7 @@ export class ServiceStack extends Stack {
             domainName: {
                 domainName,
                 certificate,
+                endpointAccessMode: EndpointAccessMode.STRICT,
             },
             deployOptions: {
                 stageName: this.props.stageType.toLowerCase(),
