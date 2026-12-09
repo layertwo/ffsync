@@ -16,7 +16,7 @@
     "devDependencies": {
         "@eslint/eslintrc": "^3.3.5",
         "@eslint/js": "^10.0.1",
-        "@layertwo/cdk-constructs": "0.1.2",
+        "@layertwo/cdk-constructs": "0.1.3",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@trivago/prettier-plugin-sort-imports": "^6.0.0",
         "@types/node": "*",
