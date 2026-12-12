@@ -158,7 +158,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.1
         if: steps.codegen.outputs.cache-hit != 'true'
         with:
-          version: "0.13.8"
+          version: "0.13.15"
           enable-cache: true
 
       # src/shared/generated is git-ignored, so a bare checkout has no models and
