@@ -18,7 +18,7 @@
         "@eslint/js": "^10.0.1",
         "@layertwo/cdk-constructs": "0.1.2",
         "@stylistic/eslint-plugin": "^5.10.0",
-        "@trivago/prettier-plugin-sort-imports": "^6.0.0",
+        "@trivago/prettier-plugin-sort-imports": "^7.0.0",
         "@types/node": "*",
         "@typescript-eslint/eslint-plugin": "^8.57.2",
         "@typescript-eslint/parser": "^8.57.2",
