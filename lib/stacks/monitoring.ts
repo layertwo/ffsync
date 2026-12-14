@@ -1,3 +1,4 @@
+import {LayertwoAlarmActionStrategy} from "@layertwo/cdk-constructs";
 import {MonitoringFacade} from "cdk-monitoring-constructs";
 import {Construct} from "constructs";
 
@@ -47,7 +48,13 @@ export class MonitoringStack extends Stack {
     // CloudWatch bills $3 for any dashboard over 50 metrics, and three dashboards
     // are free. Splitting one 73-metric dashboard into three under-50s costs nothing.
     private facade(name: string): MonitoringFacade {
-        return new MonitoringFacade(this, `FFSync-${this.props.stageType}-${name}`, {});
+        return new MonitoringFacade(this, `FFSync-${this.props.stageType}-${name}`, {
+            alarmFactoryDefaults: {
+                actionsEnabled: true,
+                alarmNamePrefix: `ffsync-${this.props.stageType}-${name.toLowerCase()}`,
+                action: new LayertwoAlarmActionStrategy(),
+            },
+        });
     }
 
     private monitorAuth(monitoring: MonitoringFacade): void {
@@ -57,9 +64,11 @@ export class MonitoringStack extends Stack {
             .monitorApiGateway({
                 api: this.props.authApi,
                 apiStage: this.props.stageType.toLowerCase(),
+                add5XXFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorLambdaFunction({
                 lambdaFunction: this.props.authHandler,
+                addFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorDynamoTable({table: this.props.authTable})
             .monitorCustom({
@@ -291,9 +300,11 @@ export class MonitoringStack extends Stack {
             .monitorApiGateway({
                 api: this.props.tokenApi,
                 apiStage: this.props.stageType.toLowerCase(),
+                add5XXFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorLambdaFunction({
                 lambdaFunction: this.props.tokenHandler,
+                addFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorDynamoTable({table: this.props.tokenUsersTable})
             .monitorDynamoTable({table: this.props.tokenCacheTable})
@@ -323,9 +334,11 @@ export class MonitoringStack extends Stack {
             .monitorApiGateway({
                 api: this.props.profileApi,
                 apiStage: this.props.stageType.toLowerCase(),
+                add5XXFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorLambdaFunction({
                 lambdaFunction: this.props.profileHandler,
+                addFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorCustom({
                 alarmFriendlyName: "Profile Authentication",
@@ -359,9 +372,11 @@ export class MonitoringStack extends Stack {
             .monitorApiGateway({
                 api: this.props.storageApi,
                 apiStage: this.props.stageType.toLowerCase(),
+                add5XXFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorLambdaFunction({
                 lambdaFunction: this.props.storageHandler,
+                addFaultCountAlarm: {warning: {maxErrorCount: 1}},
             })
             .monitorDynamoTable({table: this.props.storageTable});
     }
