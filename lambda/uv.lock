@@ -94,15 +94,15 @@ wheels = [
 
 [[package]]
 name = "aws-lambda-powertools"
-version = "3.41.0"
+version = "3.42.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jmespath" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e0/f5/596817cd2beeeb42ed5fe3e5a21bcacff2f57eef1a7aafb05b73a0f43247/aws_lambda_powertools-3.41.0.tar.gz", hash = "sha256:d3b899f851eae0e31100d8586a4d232b845e0d9319311ae33e766c77c17952ff", size = 845911, upload-time = "2026-11-18T12:13:20.1Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/9a/5cd3a0c28f88c6dea8599f827911a6cdd60bae1b9d56a2562cd2b99be7cf/aws_lambda_powertools-3.42.2.tar.gz", hash = "sha256:2594d79e9dfc343cf993b1ae65f60bc5491790d4121a20a9bc0cba9e036cb22c", size = 854542, upload-time = "2026-12-23T09:25:45.272Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/45/519d0eb86c3f2aa586c68cbefe6765b19bdd51573936f91df4d86ec0edf5/aws_lambda_powertools-3.41.0-py3-none-any.whl", hash = "sha256:1a3a2cef8a7e6e4d460d48a2ed16ae9b0b12bd574697f23d03d14119951d8deb", size = 1023021, upload-time = "2026-11-18T12:13:18.294Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/37/6cc199f7d7a3de6e768ac867b47b999632160434b964c7cb646ad6a7de08/aws_lambda_powertools-3.42.2-py3-none-any.whl", hash = "sha256:11cca1f954ca502fea57aaeaed6121139daa95207529693b2f9a42c04fba4a01", size = 1032780, upload-time = "2026-12-23T09:25:43.063Z" },
 ]
 
 [[package]]
@@ -562,7 +562,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aws-lambda-powertools", specifier = "==3.41.0" },
+    { name = "aws-lambda-powertools", specifier = "==3.42.2" },
     { name = "boto3", specifier = "==1.44.13" },
     { name = "cachetools", specifier = "==8.0.5" },
     { name = "cryptography", specifier = "==51.0.1" },
